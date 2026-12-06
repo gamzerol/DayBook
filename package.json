@@ -1,0 +1,13 @@
+{
+  "name": "daybook",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A modern personal and collaborative life planner.",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @daybook/web --filter @daybook/api run dev",
+    "dev:web": "pnpm --filter @daybook/web dev",
+    "dev:api": "pnpm --filter @daybook/api dev",
+    "build": "pnpm -r run build",
+    "lint": "pnpm -r run lint"
+  }
+}
