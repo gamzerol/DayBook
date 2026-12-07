@@ -7,6 +7,10 @@ import type { SafeUser } from '../users/constants/user-select.constant.js';
 
 import { RegisterDto } from './dto/register.dto.js';
 
+import { UnauthorizedException } from '@nestjs/common';
+
+import { LoginDto } from './dto/login.dto.js';
+
 @Injectable()
 export class AuthService {
   constructor(private readonly usersService: UsersService) {}
@@ -31,5 +35,34 @@ export class AuthService {
       firstName: dto.firstName,
       lastName: dto.lastName,
     });
+  }
+
+  async login(dto: LoginDto): Promise<SafeUser> {
+    const user = await this.usersService.findByEmailForAuth(dto.email);
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const isPasswordValid = await argon2.verify(
+      user.passwordHash,
+      dto.password,
+    );
+
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    const { passwordHash: _passwordHash, ...safeUser } = user;
+
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      timezone: user.timezone,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
   }
 }
