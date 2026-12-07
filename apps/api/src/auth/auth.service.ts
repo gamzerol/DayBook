@@ -2,8 +2,12 @@ import { ConflictException, Injectable } from '@nestjs/common';
 
 import * as argon2 from 'argon2';
 
+import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service.js';
+
 import type { SafeUser } from '../users/constants/user-select.constant.js';
+import type { JwtPayload } from './types/jwt-payload.type.js';
+import type { AuthResponse } from './types/auth-response.type.js';
 
 import { RegisterDto } from './dto/register.dto.js';
 
@@ -13,8 +17,18 @@ import { LoginDto } from './dto/login.dto.js';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+  ) {}
 
+  private async generateAccessToken(userId: string): Promise<string> {
+    const payload: JwtPayload = {
+      sub: userId,
+    };
+
+    return this.jwtService.signAsync(payload);
+  }
   async register(dto: RegisterDto): Promise<SafeUser> {
     const existingUser = await this.usersService.findByEmail(dto.email);
 
@@ -37,7 +51,7 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto): Promise<SafeUser> {
+  async login(dto: LoginDto): Promise<AuthResponse> {
     const user = await this.usersService.findByEmailForAuth(dto.email);
 
     if (!user) {
@@ -53,9 +67,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const { passwordHash: _passwordHash, ...safeUser } = user;
-
-    return {
+    const safeUser: SafeUser = {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
@@ -63,6 +75,13 @@ export class AuthService {
       timezone: user.timezone,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
+    };
+
+    const accessToken = await this.generateAccessToken(user.id);
+
+    return {
+      accessToken,
+      user: safeUser,
     };
   }
 }

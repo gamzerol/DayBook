@@ -100,4 +100,13 @@ describe('AuthController', () => {
       await expect(controller.login(loginDto)).rejects.toThrow(error);
     });
   });
+
+  describe('getMe', () => {
+    it('should return the authenticated user', () => {
+      const result = controller.getMe(mockUser);
+
+      expect(result).toEqual(mockUser);
+      expect(result).not.toHaveProperty('passwordHash');
+    });
+  });
 });
