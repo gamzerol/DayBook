@@ -7,9 +7,8 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 
 import { UsersService } from '../../users/users.service.js';
 
-import type { SafeUser } from '../../users/constants/user-select.constant.js';
-
 import type { JwtPayload } from '../types/jwt-payload.type.js';
+import type { AuthenticatedUser } from '../../users/types/authenticated-user.type.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -28,17 +27,16 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: JwtPayload): Promise<SafeUser> {
-    if (typeof payload.sub !== 'string' || !payload.sub) {
-      throw new UnauthorizedException('Invalid token');
-    }
-
+  async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
     const user = await this.usersService.findById(payload.sub);
 
-    if (!user) {
-      throw new UnauthorizedException('User no longer exists');
+    if (!user || !payload.sid) {
+      throw new UnauthorizedException();
     }
 
-    return user;
+    return {
+      ...user,
+      sessionId: payload.sid,
+    };
   }
 }

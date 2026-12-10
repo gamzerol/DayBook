@@ -15,16 +15,43 @@ import { UnauthorizedException } from '@nestjs/common';
 
 import { LoginDto } from './dto/login.dto.js';
 
+import { ConfigService } from '@nestjs/config';
+
+import { SessionsService } from '../sessions/sessions.service.js';
+
+import {
+  generateRefreshToken,
+  hashRefreshToken,
+  calculateRefreshTokenExpiration,
+} from './utils/refresh-token.util.js';
 @Injectable()
 export class AuthService {
+  private readonly refreshTokenExpiresInSeconds: number;
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-  ) {}
+    private readonly sessionsService: SessionsService,
+    private readonly configService: ConfigService,
+  ) {
+    const expiresInSeconds = Number(
+      this.configService.getOrThrow<string>('REFRESH_TOKEN_EXPIRES_IN_SECONDS'),
+    );
 
-  private async generateAccessToken(userId: string): Promise<string> {
+    // Validate configuration during initialization
+    calculateRefreshTokenExpiration(expiresInSeconds);
+
+    this.refreshTokenExpiresInSeconds = expiresInSeconds;
+  }
+
+  private async generateAccessToken(
+    userId: string,
+    email: string,
+    sessionId: string,
+  ): Promise<string> {
     const payload: JwtPayload = {
       sub: userId,
+      email,
+      sid: sessionId,
     };
 
     return this.jwtService.signAsync(payload);
@@ -55,7 +82,7 @@ export class AuthService {
     const user = await this.usersService.findByEmailForAuth(dto.email);
 
     if (!user) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const isPasswordValid = await argon2.verify(
@@ -64,23 +91,38 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Invalid credentials');
     }
 
-    const safeUser: SafeUser = {
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      timezone: user.timezone,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+    const safeUser = await this.usersService.findById(user.id);
 
-    const accessToken = await this.generateAccessToken(user.id);
+    if (!safeUser) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const refreshToken = generateRefreshToken();
+
+    const refreshTokenHash = hashRefreshToken(refreshToken);
+
+    const expiresAt = calculateRefreshTokenExpiration(
+      this.refreshTokenExpiresInSeconds,
+    );
+
+    const session = await this.sessionsService.create({
+      userId: user.id,
+      refreshTokenHash,
+      expiresAt,
+    });
+
+    const accessToken = await this.generateAccessToken(
+      user.id,
+      user.email,
+      session.id,
+    );
 
     return {
       accessToken,
+      refreshToken,
       user: safeUser,
     };
   }

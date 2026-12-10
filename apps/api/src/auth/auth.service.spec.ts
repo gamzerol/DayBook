@@ -8,6 +8,10 @@ import * as argon2 from 'argon2';
 
 import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
+import { ConfigService } from '@nestjs/config';
+import { SessionsService } from '../sessions/sessions.service.js';
+import { hashRefreshToken } from './utils/refresh-token.util.js';
+import { JwtService } from '@nestjs/jwt';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -16,6 +20,7 @@ describe('AuthService', () => {
     findByEmail: vi.fn(),
     findByEmailForAuth: vi.fn(),
     create: vi.fn(),
+    findById: vi.fn(),
   };
 
   const registerDto = {
@@ -39,9 +44,22 @@ describe('AuthService', () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   };
+  const jwtServiceMock = {
+    signAsync: vi.fn(),
+  };
+
+  const sessionsServiceMock = {
+    create: vi.fn(),
+  };
+
+  const configServiceMock = {
+    getOrThrow: vi.fn(),
+  };
 
   beforeEach(async () => {
     vi.resetAllMocks();
+
+    configServiceMock.getOrThrow.mockReturnValue('604800');
 
     const module = await Test.createTestingModule({
       providers: [
@@ -49,6 +67,18 @@ describe('AuthService', () => {
         {
           provide: UsersService,
           useValue: usersServiceMock,
+        },
+        {
+          provide: JwtService,
+          useValue: jwtServiceMock,
+        },
+        {
+          provide: SessionsService,
+          useValue: sessionsServiceMock,
+        },
+        {
+          provide: ConfigService,
+          useValue: configServiceMock,
         },
       ],
     }).compile();
@@ -136,51 +166,125 @@ describe('AuthService', () => {
       passwordHash = await argon2.hash(loginDto.password);
     });
 
-    it('should authenticate a user with valid credentials', async () => {
+    it('should return access token, refresh token and user on successful login', async () => {
+      const loginDto = {
+        email: 'demo@example.com',
+        password: 'DayBook123!',
+      };
+
+      const passwordHash = await argon2.hash(loginDto.password);
+
+      const mockUser = {
+        id: 'user-1',
+        email: loginDto.email,
+        firstName: 'Demo',
+        lastName: 'User',
+        timezone: 'UTC',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+
       usersServiceMock.findByEmailForAuth.mockResolvedValue({
         ...mockUser,
         passwordHash,
       });
 
+      usersServiceMock.findById.mockResolvedValue(mockUser);
+
+      sessionsServiceMock.create.mockResolvedValue({
+        id: 'session-1',
+        userId: mockUser.id,
+      });
+
+      jwtServiceMock.signAsync.mockResolvedValue('mock-access-token');
+
       const result = await service.login(loginDto);
 
-      expect(usersServiceMock.findByEmailForAuth).toHaveBeenCalledWith(
-        loginDto.email,
-      );
+      expect(result.accessToken).toBe('mock-access-token');
 
-      expect(result).toEqual(mockUser);
+      expect(result.refreshToken).toMatch(/^[a-f0-9]{64}$/);
 
-      expect(result).not.toHaveProperty('passwordHash');
+      expect(result.user).toEqual(mockUser);
+
+      expect(result.user).not.toHaveProperty('passwordHash');
+
+      expect(sessionsServiceMock.create).toHaveBeenCalledWith({
+        userId: mockUser.id,
+        refreshTokenHash: hashRefreshToken(result.refreshToken),
+        expiresAt: expect.any(Date),
+      });
+
+      expect(jwtServiceMock.signAsync).toHaveBeenCalledWith({
+        sub: mockUser.id,
+        email: mockUser.email,
+        sid: 'session-1',
+      });
     });
+    it('should throw UnauthorizedException when password is invalid', async () => {
+      const passwordHash = await argon2.hash('CorrectPassword123!');
 
-    it('should reject an incorrect password', async () => {
       usersServiceMock.findByEmailForAuth.mockResolvedValue({
-        ...mockUser,
+        id: 'user-1',
+        email: 'demo@example.com',
         passwordHash,
       });
 
       await expect(
         service.login({
-          ...loginDto,
-          password: 'wrong-password',
+          email: 'demo@example.com',
+          password: 'WrongPassword123!',
         }),
       ).rejects.toThrow(UnauthorizedException);
+
+      expect(sessionsServiceMock.create).not.toHaveBeenCalled();
+
+      expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
     });
 
-    it('should reject an unregistered email', async () => {
+    it('should throw UnauthorizedException when user does not exist', async () => {
       usersServiceMock.findByEmailForAuth.mockResolvedValue(null);
 
-      await expect(service.login(loginDto)).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(
+        service.login({
+          email: 'unknown@example.com',
+          password: 'DayBook123!',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+
+      expect(sessionsServiceMock.create).not.toHaveBeenCalled();
+
+      expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
     });
+    it('should not generate an access token when session creation fails', async () => {
+      const loginDto = {
+        email: 'demo@example.com',
+        password: 'DayBook123!',
+      };
 
-    it('should propagate unexpected database errors', async () => {
-      const error = new Error('Database unavailable');
+      const passwordHash = await argon2.hash(loginDto.password);
 
-      usersServiceMock.findByEmailForAuth.mockRejectedValue(error);
+      const mockUser = {
+        id: 'user-1',
+        email: loginDto.email,
+        firstName: 'Demo',
+        lastName: 'User',
+        timezone: 'UTC',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
 
-      await expect(service.login(loginDto)).rejects.toThrow(error);
+      usersServiceMock.findByEmailForAuth.mockResolvedValue({
+        ...mockUser,
+        passwordHash,
+      });
+
+      usersServiceMock.findById.mockResolvedValue(mockUser);
+
+      sessionsServiceMock.create.mockRejectedValue(new Error('Database error'));
+
+      await expect(service.login(loginDto)).rejects.toThrow('Database error');
+
+      expect(jwtServiceMock.signAsync).not.toHaveBeenCalled();
     });
   });
 });
