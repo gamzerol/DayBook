@@ -18,6 +18,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { ConfigService } from '@nestjs/config';
 
 import { SessionsService } from '../sessions/sessions.service.js';
+import type { RefreshTokenDto } from './dto/refresh-token.dto.js';
 
 import {
   generateRefreshToken,
@@ -124,6 +125,50 @@ export class AuthService {
       accessToken,
       refreshToken,
       user: safeUser,
+    };
+  }
+
+  async refresh(dto: RefreshTokenDto): Promise<AuthResponse> {
+    const currentRefreshTokenHash = hashRefreshToken(dto.refreshToken);
+
+    const session = await this.sessionsService.findByRefreshTokenHash(
+      currentRefreshTokenHash,
+    );
+
+    if (!session || !this.sessionsService.isActive(session)) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const user = await this.usersService.findById(session.userId);
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const newRefreshToken = generateRefreshToken();
+
+    const newRefreshTokenHash = hashRefreshToken(newRefreshToken);
+
+    const accessToken = await this.generateAccessToken(
+      user.id,
+      user.email,
+      session.id,
+    );
+
+    const isRotated = await this.sessionsService.rotate({
+      sessionId: session.id,
+      currentRefreshTokenHash,
+      newRefreshTokenHash,
+    });
+
+    if (!isRotated) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    return {
+      accessToken,
+      refreshToken: newRefreshToken,
+      user,
     };
   }
 }

@@ -11,6 +11,7 @@ import {
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 
 import type { SafeUser } from '../users/constants/user-select.constant.js';
 import { AuthResponse } from './types/auth-response.type.js';
@@ -37,5 +38,11 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   getMe(@CurrentUser() user: SafeUser): SafeUser {
     return user;
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(@Body() dto: RefreshTokenDto): Promise<AuthResponse> {
+    return this.authService.refresh(dto);
   }
 }
