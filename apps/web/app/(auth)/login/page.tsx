@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+
+import { AuthFormHeader } from "@/features/auth/components/auth-form-header";
 
 export const metadata: Metadata = {
   title: "Sign in | DayBook",
@@ -8,8 +11,20 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <div>
-      <h1>Welcome back</h1>
-      <p>Sign in to your DayBook account.</p>
+      <AuthFormHeader
+        title="Welcome back"
+        description="Sign in to your account and make the most of your day."
+      />
+
+      <p className="mt-8 text-center text-sm text-muted-foreground">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/register"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Sign up
+        </Link>
+      </p>
     </div>
   );
 }
