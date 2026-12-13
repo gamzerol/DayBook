@@ -59,10 +59,11 @@ export class SessionsService {
     return result.count === 1;
   }
 
-  async revoke(sessionId: string): Promise<boolean> {
+  async revoke(sessionId: string, userId: string): Promise<boolean> {
     const result = await this.prisma.session.updateMany({
       where: {
         id: sessionId,
+        userId,
         revokedAt: null,
       },
       data: {

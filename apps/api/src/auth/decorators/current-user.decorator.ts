@@ -1,10 +1,12 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
-import type { SafeUser } from '../../users/constants/user-select.constant.js';
+import type { AuthenticatedUser } from '../../users/types/authenticated-user.type.js';
 
 export const CurrentUser = createParamDecorator(
-  (_data: unknown, context: ExecutionContext): SafeUser => {
-    const request = context.switchToHttp().getRequest<{ user: SafeUser }>();
+  (_data: unknown, context: ExecutionContext): AuthenticatedUser => {
+    const request = context
+      .switchToHttp()
+      .getRequest<{ user: AuthenticatedUser }>();
 
     return request.user;
   },

@@ -171,4 +171,12 @@ export class AuthService {
       user,
     };
   }
+
+  async logout(userId: string, sessionId: string): Promise<void> {
+    await this.sessionsService.revoke(sessionId, userId);
+  }
+
+  async logoutAll(userId: string): Promise<void> {
+    await this.sessionsService.revokeAllByUserId(userId);
+  }
 }
