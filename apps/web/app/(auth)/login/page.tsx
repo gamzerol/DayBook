@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AuthFormHeader } from "@/features/auth/components/auth-form-header";
+import { LoginForm } from "@/features/auth/components/login-form";
 
 export const metadata: Metadata = {
   title: "Sign in | DayBook",
@@ -15,6 +16,7 @@ export default function LoginPage() {
         title="Welcome back"
         description="Sign in to your account and make the most of your day."
       />
+      <LoginForm />
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
