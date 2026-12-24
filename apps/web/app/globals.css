@@ -60,6 +60,8 @@
 }
 
 :root {
+  --font-inter: "Inter Variable", sans-serif;
+  --font-lora: "Lora Variable", serif;
   --radius: 0.625rem;
 
   /* Core surfaces */
@@ -166,4 +168,30 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* FullCalendar consumes the existing DayBook design tokens. */
+.daybook-calendar {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-today-bg-color: var(--secondary);
+  --fc-button-text-color: var(--primary-foreground);
+  --fc-button-bg-color: var(--primary);
+  --fc-button-border-color: var(--primary);
+  --fc-button-hover-bg-color: #506446;
+  --fc-button-hover-border-color: #506446;
+  --fc-button-active-bg-color: #2b3324;
+  --fc-button-active-border-color: #2b3324;
+  --fc-event-bg-color: var(--primary);
+  --fc-event-border-color: var(--primary);
+  font-size: 0.875rem;
+}
+.daybook-calendar .fc-toolbar-title { font-family: var(--font-lora), serif; font-size: 1.2rem; }
+.daybook-calendar .fc-button { font-size: .75rem; }
+.daybook-calendar .fc-daygrid-day-number { color: var(--foreground); }
+.daybook-calendar .fc-event { cursor: pointer; border-radius: .3rem; }
+@media(max-width: 640px) {
+  .daybook-calendar .fc-toolbar { flex-wrap: wrap; gap: .7rem; justify-content: center; }
+  .daybook-calendar .fc { min-width: 420px; }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { apiClient } from "@/lib/api/api-client";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle } from "lucide-react";
@@ -16,8 +18,10 @@ import {
 } from "../schemas/register.schema";
 
 export function RegisterForm() {
+  const router = useRouter();
   const {
     register,
+    setError,
     handleSubmit,
     trigger,
     getFieldState,
@@ -35,10 +39,17 @@ export function RegisterForm() {
     reValidateMode: "onChange",
   });
 
-  const onSubmit = async (_values: RegisterFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-
-    console.info("Register form validation successful.");
+  const onSubmit = async (values: RegisterFormValues) => {
+    try {
+      await apiClient("/auth/register", { method: "POST", body: values });
+      router.replace("/login?registered=true");
+      router.refresh();
+    } catch (error) {
+      setError("root", {
+        message:
+          error instanceof Error ? error.message : "Request failed. Try again.",
+      });
+    }
   };
 
   return (
@@ -189,6 +200,11 @@ export function RegisterForm() {
         )}
       </div>
 
+      {errors.root?.message && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.root.message}
+        </p>
+      )}
       {/* Submit */}
       <Button
         type="submit"

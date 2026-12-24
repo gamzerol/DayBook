@@ -8,6 +8,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { Throttle } from '@nestjs/throttler';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -20,26 +22,31 @@ import { CurrentUser } from './decorators/current-user.decorator.js';
 
 import type { AuthenticatedUser } from '../users/types/authenticated-user.type.js';
 
+@ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @HttpCode(HttpStatus.CREATED)
   register(@Body() dto: RegisterDto): Promise<SafeUser> {
     return this.authService.register(dto);
   }
 
   @Post('login')
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto): Promise<AuthResponse> {
     return this.authService.login(dto);
   }
 
   @Get('me')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  getMe(@CurrentUser() user: SafeUser): SafeUser {
-    return user;
+  getMe(@CurrentUser() user: AuthenticatedUser): SafeUser {
+    const { sessionId: _sessionId, ...safeUser } = user;
+    return safeUser;
   }
 
   @Post('refresh')
@@ -48,7 +55,14 @@ export class AuthController {
     return this.authService.refresh(dto);
   }
 
+  @Post('logout-refresh')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logoutRefresh(@Body() dto: RefreshTokenDto): Promise<void> {
+    await this.authService.logoutRefresh(dto);
+  }
+
   @Post('logout')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
@@ -56,6 +70,7 @@ export class AuthController {
   }
 
   @Post('logout-all')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async logoutAll(@CurrentUser() user: AuthenticatedUser): Promise<void> {

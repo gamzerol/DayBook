@@ -22,3 +22,6 @@ coverage/
 
 # IDE
 .idea/
+!.env.test.example
+
+!.env.production.example

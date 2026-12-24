@@ -1,12 +1,4 @@
-import { PageHeader } from "@/components/shared/page-header";
-
+import { SettingsScreen } from "@/features/planner/components/settings-screen";
 export default function SettingsPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Settings"
-        description="Manage your personal and shared settings."
-      />
-    </div>
-  );
+  return <SettingsScreen />;
 }

@@ -1,12 +1,4 @@
-import { PageHeader } from "@/components/shared/page-header";
-
+import { TasksScreen } from "@/features/planner/components/tasks-screen";
 export default function TasksPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Tasks"
-        description="Manage your personal and shared tasks."
-      />
-    </div>
-  );
+  return <TasksScreen />;
 }
