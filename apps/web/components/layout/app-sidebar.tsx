@@ -1,4 +1,5 @@
 "use client";
+import { useUser } from "@/features/auth/auth-gate";
 import {
   Sidebar,
   SidebarContent,
@@ -18,6 +19,7 @@ import { AppNavigation } from "./app-navigation";
 import { mainNavigation, secondaryNavigation } from "@/config/navigation";
 
 export function AppSidebar() {
+  const user = useUser();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="p-4 group-data-[collapsible=icon]:p-2">
@@ -48,12 +50,15 @@ export function AppSidebar() {
         <div className="flex items-center gap-3">
           <Avatar className="size-9 shrink-0">
             <AvatarFallback className="bg-secondary text-secondary-foreground">
-              GE
+              {user.firstName[0]}
+              {user.lastName[0]}
             </AvatarFallback>
           </Avatar>
 
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="truncate text-sm font-medium">Gamze</p>
+            <p className="truncate text-sm font-medium">
+              {user.firstName} {user.lastName}
+            </p>
 
             <p className="truncate text-xs text-muted-foreground">
               Personal workspace

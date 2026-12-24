@@ -1,0 +1,63 @@
+name: DayBook CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: daybook
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: daybook_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U daybook -d daybook_test_db"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://daybook:ci-only-password@localhost:5432/daybook_test_db
+      JWT_ACCESS_SECRET: ci-only-signing-secret-0123456789-abcdef
+      JWT_ACCESS_EXPIRES_IN_SECONDS: 900
+      REFRESH_TOKEN_EXPIRES_IN_SECONDS: 604800
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare test database
+        run: |
+          printf 'DATABASE_URL=%s\nJWT_ACCESS_SECRET=%s\nJWT_ACCESS_EXPIRES_IN_SECONDS=%s\nREFRESH_TOKEN_EXPIRES_IN_SECONDS=%s\n' "$DATABASE_URL" "$JWT_ACCESS_SECRET" "$JWT_ACCESS_EXPIRES_IN_SECONDS" "$REFRESH_TOKEN_EXPIRES_IN_SECONDS" > apps/api/.env.test
+          pnpm --filter @daybook/api db:deploy
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm build
+      - run: pnpm lint
+      - name: Install Chromium
+        run: pnpm --filter @daybook/web exec playwright-core install --with-deps chromium
+      - name: Browser smoke test
+        env:
+          API_BASE_URL: http://127.0.0.1:4000/api
+          APP_ORIGIN: http://localhost:3000
+          PORT: 4000
+        run: |
+          (cd apps/api && node dist/main.js) > /tmp/daybook-api.log 2>&1 &
+          api_pid=$!
+          (cd apps/web && PORT=3000 node node_modules/next/dist/bin/next start --hostname 127.0.0.1) > /tmp/daybook-web.log 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/api/health >/dev/null && curl -fsS http://localhost:3000/login >/dev/null; then break; fi
+            sleep 1
+          done
+          pnpm --filter @daybook/web test:browser

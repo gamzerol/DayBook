@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { notifySessionChange } from "@/lib/auth/session-events";
+import { apiClient } from "@/lib/api/api-client";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LoaderCircle } from "lucide-react";
@@ -13,8 +16,10 @@ import { PasswordInput } from "./password-input";
 import { loginSchema, type LoginFormValues } from "../schemas/login.schema";
 
 export function LoginForm() {
+  const router = useRouter();
   const {
     register,
+    setError,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
@@ -28,9 +33,17 @@ export function LoginForm() {
   });
 
   const onSubmit = async (values: LoginFormValues) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-
-    console.info("Login form validation successful.");
+    try {
+      await apiClient("/auth/login", { method: "POST", body: values });
+      notifySessionChange();
+      router.replace("/overview");
+      router.refresh();
+    } catch (error) {
+      setError("root", {
+        message:
+          error instanceof Error ? error.message : "Request failed. Try again.",
+      });
+    }
   };
 
   return (
@@ -83,6 +96,11 @@ export function LoginForm() {
         )}
       </div>
 
+      {errors.root?.message && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.root.message}
+        </p>
+      )}
       {/* Submit */}
       <Button
         type="submit"

@@ -82,16 +82,15 @@ export class AuthService {
   async login(dto: LoginDto): Promise<AuthResponse> {
     const user = await this.usersService.findByEmailForAuth(dto.email);
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
+    // A missing account still performs an Argon2 verification of equal cost.
+    const dummyHash =
+      '$argon2id$v=19$m=19456,t=2,p=1$6qlvmmy0tIo9vA3QB8lTjA$UFqqfEIPvAzV+vRfQt/KSipGq94SXu5xpJAwE+p3fIM';
     const isPasswordValid = await argon2.verify(
-      user.passwordHash,
+      user?.passwordHash ?? dummyHash,
       dto.password,
     );
 
-    if (!isPasswordValid) {
+    if (!user || !isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -124,6 +123,7 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
+      refreshExpiresAt: expiresAt.toISOString(),
       user: safeUser,
     };
   }
@@ -168,8 +168,16 @@ export class AuthService {
     return {
       accessToken,
       refreshToken: newRefreshToken,
+      refreshExpiresAt: session.expiresAt.toISOString(),
       user,
     };
+  }
+
+  async logoutRefresh(dto: RefreshTokenDto): Promise<void> {
+    const session = await this.sessionsService.findByRefreshTokenHash(
+      hashRefreshToken(dto.refreshToken),
+    );
+    if (session) await this.sessionsService.revoke(session.id, session.userId);
   }
 
   async logout(userId: string, sessionId: string): Promise<void> {

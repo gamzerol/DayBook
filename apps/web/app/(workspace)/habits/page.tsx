@@ -1,12 +1,4 @@
-import { PageHeader } from "@/components/shared/page-header";
-
+import { HabitsScreen } from "@/features/planner/components/habits-screen";
 export default function HabitsPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Habits"
-        description="Manage your personal and shared habits."
-      />
-    </div>
-  );
+  return <HabitsScreen />;
 }

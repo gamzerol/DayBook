@@ -8,6 +8,12 @@
     "dev:web": "pnpm --filter @daybook/web dev",
     "dev:api": "pnpm --filter @daybook/api dev",
     "build": "pnpm -r run build",
-    "lint": "pnpm -r run lint"
+    "lint": "pnpm -r run lint",
+    "test": "pnpm --filter @daybook/api test",
+    "test:e2e": "pnpm --filter @daybook/api test:e2e"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

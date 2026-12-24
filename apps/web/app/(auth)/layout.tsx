@@ -25,7 +25,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
         </div>
 
         <footer className="text-center text-xs text-muted-foreground">
-          © {new Date().getFullYear()} DayBook. All rights reserved.
+          © DayBook. All rights reserved.
         </footer>
       </section>
     </main>
