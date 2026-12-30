@@ -68,6 +68,3 @@ Set `CHROMIUM_PATH` to use an existing Chromium executable. The smoke script doe
 
 See [Deployment guide](docs/DEPLOYMENT.md). Local and production Compose definitions are separate. Real deployment requires your hosting account, HTTPS origin, PostgreSQL credentials and (optionally) an OpenAI key. The API/database should not be exposed publicly.
 
-## Technical interview guide
-
-Read [DayBook Technical & Interview Handbook (Türkçe)](docs/TECHNICAL_HANDBOOK_TR.md) for the actual architecture, data modeling, authentication, authorization, SQL, AI planning, trade-offs, code references, and common interview questions.
